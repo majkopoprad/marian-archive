@@ -151,8 +151,8 @@
     emptyEl.hidden = list.length > 0;
     if (!list.length) emptyEl.textContent = "Nothing here yet.";
 
-    list.forEach(function (entry) {
-      archiveEl.appendChild(renderEntry(entry));
+    list.forEach(function (entry, index) {
+      archiveEl.appendChild(renderEntry(entry, index));
     });
   }
 
@@ -185,7 +185,7 @@
 
   // Entries are built with DOM methods, never innerHTML, so text
   // content can never be interpreted as markup (XSS-safe).
-  function renderEntry(entry) {
+  function renderEntry(entry, index) {
     var article = document.createElement("article");
     article.className = "entry";
 
@@ -205,12 +205,22 @@
       var src = mediaUrl(entry.image);
       var img = document.createElement("img");
       img.className = "entry__image";
-      img.src = src;
       img.alt = "";
-      img.loading = "lazy";
+      // Prefer the deployed copy for existing images. Data-only commits skip
+      // builds, so newly published media may only exist in the GitHub CDN.
+      // Retry once there if the same-origin file is missing or fails to decode.
+      img.loading = index < 4 ? "eager" : "lazy";
+      var sameOrigin = entry.image.indexOf("/images/") === 0;
+      if (sameOrigin) {
+        img.addEventListener("error", function useRawBackup() {
+          img.removeEventListener("error", useRawBackup);
+          img.src = src;
+        });
+      }
       img.addEventListener("click", function () {
-        openLightbox(src);
+        openLightbox(img.currentSrc || img.src);
       });
+      img.src = sameOrigin ? entry.image : src;
       article.appendChild(img);
     }
 
