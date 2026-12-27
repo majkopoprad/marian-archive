@@ -89,8 +89,8 @@ password lives nowhere else. No code changes, no commits.
 
 ## 4. Publish a new thought
 
-1. Open the site on a **desktop** browser (the composer is hidden on
-   mobile).
+1. Open the site on a desktop browser, or bookmark
+   `https://archive.mariankalavsky.com/#write` on mobile to open the composer.
 2. Write in the textarea, and/or attach an image.
 3. Type your password in the password field.
 4. Press **Save**.
@@ -158,8 +158,7 @@ use the values configured on Netlify.
 
 - The password is compared **server-side only**, using a constant-time
   comparison (`crypto.timingSafeEqual` over SHA-256 digests).
-- The frontend contains no secrets of any kind — hiding the composer on
-  mobile is layout, not security.
+- The frontend contains no secrets of any kind — the mobile composer is opened using `/#write`, a layout choice, not security.
 - Entries are rendered with `textContent`, never `innerHTML`, so posted
   text cannot inject markup or scripts.
 - The GitHub token is scoped to a single repository with Contents

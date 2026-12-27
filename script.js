@@ -409,8 +409,10 @@
     var file = imageEl.files[0];
     if (!file) return;
 
-    // Small enough already — send the original file untouched.
-    if (file.size <= MAX_IMAGE_BYTES) {
+    // The backend accepts only JPEG, PNG, GIF or WebP. iPhone photos
+    // (such as HEIC) may need conversion even when already small.
+    var supported = /^(image\/jpeg|image\/png|image\/gif|image\/webp)$/.test(file.type);
+    if (supported && file.size <= MAX_IMAGE_BYTES) {
       var reader = new FileReader();
       reader.onload = function () {
         attachImage(file.name, reader.result);
@@ -428,10 +430,10 @@
       return;
     }
 
-    setStatus("Large image — compressing…");
+    setStatus(supported ? "Large image — compressing…" : "Converting photo…");
     compressImage(file, function (dataUrl) {
       if (!dataUrl) {
-        setStatus("This image could not be processed.", true);
+        setStatus("This photo could not be processed. Try selecting a JPEG or PNG.", true);
         imageEl.value = "";
         return;
       }

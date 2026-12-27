@@ -28,17 +28,18 @@
   </nav>
 
   <!-- ===== COMPOSER =====
-       The posting interface. Hidden on mobile via CSS.
+       The posting interface. On mobile, open /#write.
        This form holds NO secrets — the password typed here is only
        sent to the backend, which verifies it against an environment
        variable. Anyone can see this form; nobody can use it without
        the password known only to the server. -->
-  <section class="composer" aria-label="New entry">
+  <section id="write" class="composer" aria-label="New entry">
     <textarea
       id="composer-text"
       class="composer__text"
       rows="4"
       placeholder="Write something…"
+      aria-label="Entry text"
       spellcheck="false"></textarea>
 
     <div class="composer__row">
@@ -59,6 +60,7 @@
         type="password"
         id="composer-password"
         class="composer__password"
+        aria-label="Publishing password"
         placeholder="Password"
         autocomplete="current-password" />
 
