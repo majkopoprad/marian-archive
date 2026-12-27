@@ -91,6 +91,7 @@ password lives nowhere else. No code changes, no commits.
 
 1. Open the site on a desktop browser, or bookmark
    `https://archive.mariankalavsky.com/#write` on mobile to open the composer.
+   In Safari, use Share → Add to Home Screen to keep this link handy.
 2. Write in the textarea, and/or attach an image.
 3. Type your password in the password field.
 4. Press **Save**.
