@@ -8,7 +8,10 @@
   # (thoughts.json / images): the frontend reads those straight
   # from GitHub, so redeploying for them would waste build credits.
   # Exits 0 (skip) when nothing outside the data paths changed.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)thoughts.json' ':(exclude)images' ':(exclude)audio'"
+  # Build if the cached revision is missing or equals the incoming commit.
+  # Check the final commit as well so a code edit can never be skipped by
+  # an unexpectedly updated cache reference.
+  ignore = """test -n "$CACHED_COMMIT_REF" && test -n "$COMMIT_REF" && test "$CACHED_COMMIT_REF" != "$COMMIT_REF" && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ':(exclude)thoughts.json' ':(exclude)images' ':(exclude)audio' && git diff --quiet "$COMMIT_REF^" "$COMMIT_REF" -- . ':(exclude)thoughts.json' ':(exclude)images' ':(exclude)audio'"""
 
 # thoughts.json must never be served stale: the feed should update
 # as soon as a new deploy goes live.
