@@ -183,6 +183,76 @@
     }
   }
 
+  // Recognize a YouTube video URL, never arbitrary iframe markup.
+  function youtubeVideo(value) {
+    var u;
+    try {
+      u = new URL(value.indexOf("www.") === 0 ? "https://" + value : value);
+    } catch (e) { return null; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    var host = u.hostname.toLowerCase();
+    var id = "";
+    if (host === "youtu.be") {
+      id = u.pathname.split("/")[1] || "";
+    } else if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].indexOf(host) >= 0) {
+      if (u.pathname === "/watch") id = u.searchParams.get("v") || "";
+      else if (/^\/(shorts|embed|live)\//.test(u.pathname)) id = u.pathname.split("/")[2] || "";
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  }
+
+  function youtubeLinks(text) {
+    var pattern = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;
+    var links = [], match;
+    while ((match = pattern.exec(text)) !== null) {
+      var url = match[0].replace(/[.,;:!?)\]}'"»]+$/, "");
+      var id = youtubeVideo(url);
+      if (id && !links.some(function (item) {return item.id === id;})) {
+        links.push({id:id, url:url.indexOf("www.") === 0 ? "https://" + url : url});
+      }
+    }
+    return links;
+  }
+
+  function renderVideo(link) {
+    var wrap = document.createElement("figure");
+    wrap.className = "entry__embed";
+    var frame = document.createElement("div");
+    frame.className = "entry__embed-frame";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "entry__embed-load";
+    button.setAttribute("aria-label", "Load YouTube video");
+    button.textContent = "▷  PLAY VIDEO";
+    var provider = document.createElement("span");
+    provider.className = "entry__embed-provider";
+    provider.textContent = "YOUTUBE";
+    frame.appendChild(provider);
+    frame.appendChild(button);
+    button.addEventListener("click", function () {
+      // No requests to the video host until the visitor chooses the player.
+      var iframe = document.createElement("iframe");
+      iframe.title = "YouTube video player";
+      iframe.className = "entry__embed-iframe";
+      iframe.src = "https://www.youtube-nocookie.com/embed/" + link.id + "?rel=0";
+      iframe.allow = "encrypted-media; picture-in-picture; fullscreen";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.textContent = "";
+      frame.appendChild(iframe);
+    });
+    wrap.appendChild(frame);
+    var caption = document.createElement("figcaption");
+    var fallback = document.createElement("a");
+    fallback.href = link.url;
+    fallback.target = "_blank";
+    fallback.rel = "noopener noreferrer";
+    fallback.textContent = "OPEN ON YOUTUBE ↗";
+    caption.appendChild(fallback);
+    wrap.appendChild(caption);
+    return wrap;
+  }
+
   // Entries are built with DOM methods, never innerHTML, so text
   // content can never be interpreted as markup (XSS-safe).
   function renderEntry(entry, index) {
@@ -195,10 +265,18 @@
     article.appendChild(date);
 
     if (entry.text && entry.text.trim()) {
-      var text = document.createElement("p");
-      text.className = "entry__text";
-      linkify(entry.text, text);
-      article.appendChild(text);
+      var embeds = youtubeLinks(entry.text);
+      var standaloneVideo = embeds.length === 1 && youtubeVideo(entry.text.trim()) === embeds[0].id &&
+        !/\s/.test(entry.text.trim());
+      if (!standaloneVideo) {
+        var text = document.createElement("p");
+        text.className = "entry__text";
+        linkify(entry.text, text);
+        article.appendChild(text);
+      }
+      embeds.forEach(function (video) {
+        article.appendChild(renderVideo(video));
+      });
     }
 
     if (entry.image) {
@@ -225,7 +303,7 @@
     }
 
     if (entry.audio) {
-      article.appendChild(renderPlayer(mediaUrl(entry.audio)));
+      article.appendChild(renderPlayer(entry.audio));
     }
 
     var del = document.createElement("button");
@@ -243,13 +321,16 @@
   // A quiet audio player in the site's own style: the word
   // "play" / "pause", a thin progress line, and the time.
   // The native browser player would be far too loud here.
-  function renderPlayer(src) {
+  function renderPlayer(path) {
     var wrap = document.createElement("div");
     wrap.className = "entry__player";
 
     var audio = document.createElement("audio");
     audio.preload = "metadata";
-    audio.src = src;
+    audio.setAttribute("playsinline", "");
+    var fallback = path.indexOf("/audio/") === 0 ? mediaUrl(path) : null;
+    var triedFallback = false;
+    audio.src = path.indexOf("/audio/") === 0 ? path : mediaUrl(path);
 
     var btn = document.createElement("button");
     btn.className = "entry__player-btn";
@@ -264,22 +345,60 @@
 
     var time = document.createElement("span");
     time.className = "entry__player-time";
-    time.textContent = "0:00";
+    time.textContent = "–:––";
+    time.setAttribute("aria-live", "polite");
 
     function fmt(s) {
-      if (!isFinite(s)) return "0:00";
+      if (!isFinite(s)) return "–:––";
       var m = Math.floor(s / 60);
       var r = Math.floor(s % 60);
       return m + ":" + (r < 10 ? "0" : "") + r;
+    }
+
+    function useBackup() {
+      if (!fallback || triedFallback) return false;
+      triedFallback = true;
+      audio.src = fallback;
+      audio.load();
+      return true;
+    }
+
+    function startPlayback() {
+      btn.textContent = "loading";
+      var attempt = audio.play();
+      if (attempt && typeof attempt.catch === "function") {
+        attempt.catch(function () {
+          if (useBackup()) {
+            var retry = audio.play();
+            if (retry && typeof retry.catch === "function") retry.catch(function () {
+              btn.textContent = "play";
+            });
+          } else {
+            btn.textContent = audio.error ? "retry" : "play";
+          }
+        });
+      }
     }
 
     btn.addEventListener("click", function () {
       if (audio.paused) {
         // Only one voice at a time in the archive.
         if (playingAudio && playingAudio !== audio) playingAudio.pause();
-        audio.play();
+        if (audio.error) {
+          if (!useBackup()) audio.load();
+        }
+        startPlayback();
       } else {
         audio.pause();
+      }
+    });
+
+    audio.addEventListener("error", function () {
+      if (useBackup()) {
+        btn.textContent = "play";
+      } else {
+        btn.textContent = "retry";
+        time.textContent = "–:––";
       }
     });
 
