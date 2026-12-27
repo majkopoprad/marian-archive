@@ -93,7 +93,7 @@ password lives nowhere else. No code changes, no commits.
    `https://archive.mariankalavsky.com/#write` on mobile to open the composer.
    In Safari, use Share → Add to Home Screen to keep this link handy.
 2. Write in the textarea, and/or attach an image.
-3. Type your password in the password field.
+3. Type your publishing password in the password field (case-sensitive).
 4. Press **Save**.
 
 The entry appears immediately in your view. Behind the scenes the
